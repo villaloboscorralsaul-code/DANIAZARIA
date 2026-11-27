@@ -84,7 +84,7 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .track{height:6px;border-radius:9px;background:var(--s2);overflow:hidden}
 .track i{display:block;height:100%;background:var(--grad);border-radius:9px;transition:width .4s}
 
-.stage{padding:8px 0 150px}
+.stage{padding:8px 0 290px}
 .vid{position:relative;display:block;border-radius:26px;overflow:hidden;background:#000;aspect-ratio:9/12;max-height:62vh;margin:0 auto;max-width:100%}
 .vid.h{aspect-ratio:16/10}
 .vid img{width:100%;height:100%;object-fit:cover;display:block}
@@ -158,6 +158,25 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 /* bottom dock */
 .dock{position:fixed;left:0;right:0;bottom:0;z-index:20;background:linear-gradient(180deg,rgba(5,17,10,0),var(--bg) 30%);padding:26px 0 calc(16px + env(safe-area-inset-bottom,0px))}
 .dock .wrap{display:grid;gap:10px}
+.plain{margin-top:14px;background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:14px 16px;font-size:16px}
+.plain b{color:var(--coral)}
+.setbox{display:flex;align-items:center;gap:14px;background:var(--s1);border:1.5px solid var(--line);border-radius:22px;padding:14px 16px}
+.setbox.ok{border-color:var(--mint)}
+.setbox b{display:block;font:800 21px/1.15 var(--d)}
+.setbox span{font-size:14px;color:var(--muted)}
+.dots{display:flex;gap:6px;flex:none}
+.dots i{width:14px;height:14px;border-radius:50%;background:var(--s2);border:2px solid var(--line)}
+.dots i.on{background:var(--mint);border-color:var(--mint)}
+.dots i.now{border-color:var(--hot);box-shadow:0 0 0 4px rgba(43,255,136,.22)}
+.doing{display:flex;align-items:center;gap:14px;background:#0f2a1a;border:1.5px solid var(--hot);border-radius:22px;padding:14px 14px 14px 18px}
+.doing > div{flex:1;min-width:0}
+.doing small{font:700 11px var(--b);letter-spacing:.12em;text-transform:uppercase;color:var(--hot)}
+.doing b{display:block;font:800 24px/1.1 var(--d);margin:3px 0}
+.doing span{font-size:14px;color:var(--muted)}
+.count{flex:none;width:84px;height:84px;border-radius:50%;border:0;background:var(--grad);font:800 36px var(--d);color:#04140a!important;box-shadow:0 8px 24px rgba(43,255,136,.35)}
+.count:active{transform:scale(.94)}
+.hint{text-align:center;font-size:13px;color:var(--muted)}
+.skip{background:none;border:0;color:var(--muted);font:600 14px var(--b);text-decoration:underline;padding:2px}
 .sets{display:flex;gap:8px;justify-content:center}
 .sets button{flex:1;max-width:110px;height:56px;border-radius:18px;border:1.5px solid var(--line);background:var(--s1);font:800 15px var(--d);color:var(--muted)}
 .sets button.done{background:var(--mint);border-color:var(--mint);color:#06281b}
@@ -367,11 +386,11 @@ function home(){
 $("resetWeek").onclick = () => { S.done = {}; save(); home(); };
 
 /* ---------- workout flow ---------- */
-let day, steps, idx, setsDone, totalSets;
+let day, steps, idx, setsDone, totalSets, phase = {}, reps = 0;
 function start(id){
   day = DAYS.find(d => d.id === id);
   steps = [{type:"warm"}, ...day.ex.map(e => ({type:"ex", e})), {type:"cardio"}];
-  idx = 0; setsDone = {}; totalSets = 0;
+  idx = 0; setsDone = {}; phase = {}; reps = 0; totalSets = 0;
   $("pTitle").textContent = day.title;
   show("play"); step();
 }
@@ -443,14 +462,14 @@ function step(){
 
   if (st.type === "ex"){
     const e = st.e, k = `${day.id}-${idx}`, fail = W.fail && e.f, num = idx;
-    setsDone[k] = setsDone[k] || [];
+    setsDone[k] = setsDone[k] || 0;
     html = hero(e.n, e.v, `Ejercicio ${num} de ${day.ex.length}`, e.z)
-      + `<div class="nums"><div><b>${e.s}</b><span>series</span></div><div><b>${e.r}</b><span>repeticiones</span></div><div><b>${fmt(e.d)}</b><span>descanso</span></div></div>
+      + `<div class="plain"><b>Qué vas a hacer:</b> ${e.r} repeticiones seguidas, descansas ${fmt(e.d)} y lo repites. En total <b>${e.s} veces</b>. La app te guía paso a paso abajo.</div>
+      <div class="nums"><div><b>${e.s}</b><span>veces (series)</span></div><div><b>${e.r}</b><span>repeticiones</span></div><div><b>${fmt(e.d)}</b><span>descanso</span></div></div>
       <div class="effort ${fail?"fail":""}">${W.eff}${fail ? `<br><b>Última serie: hasta el fallo.</b> Hasta que ya no salga ninguna bien hecha.` : ""}</div>
       <div class="tips">${e.t.map((t,i) => `<div class="tip"><i>${i+1}</i><span>${t}</span></div>`).join("")}<div class="tip no"><i>✕</i><span>${e.no}</span></div></div>
       <div class="kgrow"><span>Mi peso</span><div class="stp"><button data-dk="-1" aria-label="Menos">−</button><input id="kg" inputmode="decimal" value="${S.kg[e.n] ?? ""}" placeholder="—" aria-label="Kilos"><button data-dk="1" aria-label="Más">+</button></div><span>kg</span></div>`;
-    dock = `<div class="sets">${Array.from({length:e.s}, (_,j) => `<button data-j="${j}" class="${setsDone[k][j]?"done":""}">Serie ${j+1}</button>`).join("")}</div>
-      <button class="cta ${setsDone[k].filter(Boolean).length < e.s ? "ghost" : ""}" id="next">${idx === steps.length-2 ? "Ir al cardio →" : "Siguiente ejercicio →"}</button>`;
+    phase[k] = phase[k] || "ready";
   }
 
   if (st.type === "cardio"){
@@ -471,31 +490,64 @@ function step(){
       const v = Math.max(0, (parseFloat(inp.value) || 0) + (+b.dataset.dk) * 2.5);
       inp.value = v; S.kg[e.n] = v; save();
     });
-    document.querySelectorAll(".sets button").forEach(b => b.onclick = () => {
-      const j = +b.dataset.j, was = setsDone[k][j];
-      setsDone[k][j] = !was; b.classList.toggle("done", !was);
-      totalSets += was ? -1 : 1;
-      const left = e.s - setsDone[k].filter(Boolean).length;
-      $("next").classList.toggle("ghost", left > 0);
-      if (!was && left > 0) rest(e.d, `Te faltan ${left} ${left===1?"serie":"series"} de ${e.n}`);
-      if (!was && left === 0){
-        const nxt = steps[idx+1];
-        rest(e.d, nxt.type === "ex" ? `Sigue: ${nxt.e.n}` : "Sigue: cardio", true);
-      }
-    });
+    exDock(e, k);
   }
-  if (st.type === "cardio") $("cTimer").onclick = () => rest(WEEKS[S.week].cardio*60, `${day.cardio.n} · ritmo en el que puedes hablar`, false, "Cardio en curso", "cardio");
+  if (st.type === "cardio") $("cTimer").onclick = () => rest(WEEKS[S.week].cardio*60, `${day.cardio.n} · ritmo en el que puedes hablar`, "Terminé el cardio", null, "Cardio en curso", "cardio");
+}
+
+/* guided sets: ready -> doing -> (rest) -> ready ... -> finished */
+function exDock(e, k){
+  const cur = setsDone[k], W = WEEKS[S.week], last = cur === e.s - 1;
+  const nxt = steps[idx+1], nxtName = nxt.type === "ex" ? nxt.e.n : "Cardio";
+  const dots = `<div class="dots">${Array.from({length:e.s}, (_,j) => `<i class="${j < cur ? "on" : j === cur ? "now" : ""}"></i>`).join("")}</div>`;
+  let h = "";
+
+  if (cur >= e.s){
+    h = `<div class="setbox ok">${dots}<div><b>¡Ejercicio terminado!</b><span>Hiciste las ${e.s} series de ${e.n}</span></div></div>
+      <button class="cta" id="goNext">Siguiente: ${nxtName} →</button>`;
+  } else if (phase[k] === "ready"){
+    h = `<div class="setbox">${dots}<div><b>Serie ${cur+1} de ${e.s}</b><span>${cur === 0 ? "Acomódate en la máquina con tu peso" : "Ya descansaste, vamos con la siguiente"}</span></div></div>
+      <button class="cta" id="startSet">▶ Comenzar serie ${cur+1}</button>
+      ${cur === 0 ? `<button class="skip" id="skipEx">Saltar este ejercicio</button>` : ""}`;
+  } else {
+    const fail = W.fail && e.f && last;
+    h = `<div class="doing">
+        <div><small>Serie ${cur+1} de ${e.s} · ahora</small><b>Haz ${e.r} repeticiones</b>
+        <span>${fail ? "Última serie: sigue hasta que ya no salga ninguna bien hecha" : "Sube en 2 segundos, baja en 3 y respira"}</span></div>
+        <button class="count" id="rep" aria-label="Contar repetición">${reps}</button>
+      </div>
+      <div class="hint">Toca el círculo verde cada vez que hagas una repetición</div>
+      <button class="cta" id="endSet">✓ Ya terminé la serie ${cur+1}</button>`;
+  }
+  $("dock").innerHTML = h;
+
+  const on = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
+  on("startSet", () => { phase[k] = "doing"; reps = 0; exDock(e, k); });
+  on("rep", () => { reps++; $("rep").textContent = reps; if (navigator.vibrate) navigator.vibrate(30); });
+  on("endSet", () => {
+    setsDone[k]++; totalSets++; phase[k] = "ready"; reps = 0;
+    const n = setsDone[k];
+    if (n < e.s){
+      exDock(e, k);
+      rest(e.d, `Lo que sigue: serie ${n+1} de ${e.s}`, `▶ Comenzar serie ${n+1}`, () => { phase[k] = "doing"; exDock(e, k); });
+    } else {
+      exDock(e, k);
+      rest(e.d, `Lo que sigue: ${nxtName}`, `Ir a ${nxtName} →`, () => { idx++; step(); }, "¡Muy bien! Descansa");
+    }
+  });
+  on("goNext", () => { idx++; step(); });
+  on("skipEx", () => { idx++; step(); });
 }
 
 $("back").onclick = () => { if (idx > 0){ idx--; step(); } else home(); };
 
 /* ---------- rest timer ---------- */
-let iv = null, total = 0, left = 0, afterNext = false;
-function rest(sec, next, goNext, title = "Descansa y toma agua", label = "descanso"){
-  clearInterval(iv); total = left = sec; afterNext = !!goNext;
+let iv = null, total = 0, left = 0, afterRest = null;
+function rest(sec, next, btn, cb, title = "Descansa y toma agua", label = "descanso"){
+  clearInterval(iv); total = left = sec; afterRest = cb;
   $("rTitle").textContent = title; $("rNext").textContent = next;
   $("rest").querySelector(".num span").textContent = label;
-  $("rSkip").textContent = goNext ? "Siguiente ejercicio" : (label === "cardio" ? "Terminar" : "Siguiente serie");
+  $("rSkip").textContent = btn;
   $("rest").classList.remove("over"); $("rest").hidden = false; paint();
   iv = setInterval(() => {
     left--; if (left <= 0){ left = 0; clearInterval(iv); $("rest").classList.add("over"); $("rTitle").textContent = label === "cardio" ? "¡Cardio terminado!" : "¡Vamos!"; if (navigator.vibrate) navigator.vibrate([300,150,300]); }
@@ -504,7 +556,7 @@ function rest(sec, next, goNext, title = "Descansa y toma agua", label = "descan
 }
 function paint(){ $("rNum").textContent = fmt(left); $("rRing").style.strokeDashoffset = 728.8 * (1 - left/total); }
 $("rPlus").onclick = () => { left += 15; total = Math.max(total, left); if ($("rest").classList.contains("over")){ $("rest").classList.remove("over"); iv = setInterval(() => { left--; if (left<=0){left=0;clearInterval(iv);$("rest").classList.add("over");} paint(); },1000);} paint(); };
-$("rSkip").onclick = () => { clearInterval(iv); $("rest").hidden = true; if (afterNext && idx < steps.length-1){ idx++; step(); } };
+$("rSkip").onclick = () => { clearInterval(iv); $("rest").hidden = true; const f = afterRest; afterRest = null; if (f) f(); };
 
 /* ---------- finish ---------- */
 function finish(){
